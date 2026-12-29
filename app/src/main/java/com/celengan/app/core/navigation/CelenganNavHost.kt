@@ -1,7 +1,12 @@
 package com.celengan.app.core.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,13 +56,17 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute in CelenganRoutes.bottomBarRoutes
 
-    val navigateTab: (String) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
+    val navigateTab: (String) -> Unit = remember(navController) {
+        { route ->
+            if (navController.currentDestination?.route != route) {
+                navController.navigate(route) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
-            launchSingleTop = true
-            restoreState = true
         }
     }
 
@@ -75,9 +84,18 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
             }
         },
     ) { innerPadding ->
+        val pageModifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+
         NavHost(
             navController = navController,
             startDestination = CelenganRoutes.BERANDA,
+            enterTransition = { EnterTransition.None },
+            exitTransition = { fadeOut(animationSpec = snap()) },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { fadeOut(animationSpec = snap()) },
+            sizeTransform = { null },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -103,6 +121,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                     onOpenBudgets = {
                         navigateTab(CelenganRoutes.ANGGARAN)
                     },
+                    modifier = pageModifier,
                 )
             }
             composable(CelenganRoutes.RIWAYAT) {
@@ -120,6 +139,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                     onOpenSettings = {
                         navController.navigate(CelenganRoutes.PENGATURAN)
                     },
+                    modifier = pageModifier,
                 )
             }
             composable(CelenganRoutes.ANGGARAN) {
@@ -134,6 +154,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                     onOpenSettings = {
                         navController.navigate(CelenganRoutes.PENGATURAN)
                     },
+                    modifier = pageModifier,
                 )
             }
             composable(CelenganRoutes.LAPORAN) {
@@ -147,6 +168,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                     onOpenSettings = {
                         navController.navigate(CelenganRoutes.PENGATURAN)
                     },
+                    modifier = pageModifier,
                 )
             }
             composable(
@@ -170,6 +192,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                 AddEditTransactionScreen(
                     viewModel = formViewModel,
                     onBack = { navController.popBackStack() },
+                    modifier = pageModifier,
                 )
             }
             composable(CelenganRoutes.LOGIN) {
@@ -190,6 +213,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                             launchSingleTop = true
                         }
                     },
+                    modifier = pageModifier,
                 )
             }
             composable(CelenganRoutes.PENGATURAN) {
@@ -299,6 +323,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                             popUpTo(0) { inclusive = true }
                         }
                     },
+                    modifier = pageModifier,
                 )
             }
             composable(CelenganRoutes.KATEGORI) {
@@ -308,6 +333,7 @@ fun CelenganNavHost(modifier: Modifier = Modifier) {
                 KategoriScreen(
                     viewModel = kategoriViewModel,
                     onBack = { navController.popBackStack() },
+                    modifier = pageModifier,
                 )
             }
         }
