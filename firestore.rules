@@ -1,0 +1,232 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Celengan (com.celengan.app)
+// ===============================================================
+//
+// Sync uses soft deletes (isDeleted = true, deletedAt = epoch millis).
+// Physical deletes from clients are disallowed so tombstones persist.
+// Monetary amounts use integer Rupiah values (no float/double).
+// Local-only fields such as Room's `syncStatus` are NOT stored in Firestore.
+//
+// Collection: users/{userId}/categories/{categoryId}
+// Document ID: categoryId (matches `id` field)
+// Fields:
+//   - id: string (required, immutable, == categoryId, 1..128 chars)
+//   - userId: string (required, immutable, == userId == request.auth.uid, 1..128 chars)
+//   - name: string (required, 1..100 chars)
+//   - type: string (required, 'INCOME' or 'EXPENSE')
+//   - iconName: string (required, 1..64 chars)
+//   - colorHex: string (required, '#RRGGBB' or '#RRGGBBAA')
+//   - isArchived: bool (required)
+//   - createdAt: int (required, immutable, >= 0) - epoch millis
+//   - updatedAt: int (required, >= 0, non-decreasing on update) - epoch millis
+//   - isDeleted: bool (required)
+//   - deletedAt: int (>= 0) or null (optional) - epoch millis
+//
+// Collection: users/{userId}/transactions/{transactionId}
+// Document ID: transactionId (matches `id` field)
+// Fields:
+//   - id: string (required, immutable, == transactionId, 1..128 chars)
+//   - userId: string (required, immutable, == userId == request.auth.uid, 1..128 chars)
+//   - categoryId: string (required, 1..128 chars)
+//   - type: string (required, 'INCOME' or 'EXPENSE')
+//   - amount: int (required, > 0) - Rupiah integer, no float/double
+//   - dateEpochDay: int (required) - java.time.LocalDate epoch day
+//   - yearMonth: string (required, matches YYYY-MM with month 01..12)
+//   - note: string (required, 0..500 chars)
+//   - createdAt: int (required, immutable, >= 0) - epoch millis
+//   - updatedAt: int (required, >= 0, non-decreasing on update) - epoch millis
+//   - isDeleted: bool (required)
+//   - deletedAt: int (>= 0) or null (optional) - epoch millis
+//
+// Collection: users/{userId}/budgets/{budgetId}
+// Document ID: budgetId (matches `id` field)
+// Fields:
+//   - id: string (required, immutable, == budgetId, 1..128 chars)
+//   - userId: string (required, immutable, == userId == request.auth.uid, 1..128 chars)
+//   - categoryId: string (required, 1..128 chars)
+//   - yearMonth: string (required, matches YYYY-MM with month 01..12)
+//   - limitAmount: int (required, > 0) - Rupiah integer, no float/double
+//   - createdAt: int (required, immutable, >= 0) - epoch millis
+//   - updatedAt: int (required, >= 0, non-decreasing on update) - epoch millis
+//   - isDeleted: bool (required)
+//   - deletedAt: int (>= 0) or null (optional) - epoch millis
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(value, maxLen) {
+      return value is string && value.size() >= 1 && value.size() <= maxLen;
+    }
+
+    function isValidString(value, minLen, maxLen) {
+      return value is string && value.size() >= minLen && value.size() <= maxLen;
+    }
+
+    function isValidTransactionType(value) {
+      return value is string && value in ['INCOME', 'EXPENSE'];
+    }
+
+    function isValidYearMonth(value) {
+      return value is string && value.matches('^\\d{4}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidColorHex(value) {
+      return value is string && value.matches('^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$');
+    }
+
+    function isValidOptionalDeletedAt(data) {
+      return !('deletedAt' in data) ||
+             data.deletedAt == null ||
+             (data.deletedAt is int && data.deletedAt >= 0);
+    }
+
+    function isValidCommonFields(data, userId, docId) {
+      return isNonEmptyString(data.id, 128) &&
+             data.id == docId &&
+             isNonEmptyString(data.userId, 128) &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.createdAt is int && data.createdAt >= 0 &&
+             data.updatedAt is int && data.updatedAt >= 0 &&
+             data.isDeleted is bool &&
+             isValidOptionalDeletedAt(data);
+    }
+
+    function isValidCommonUpdate() {
+      return areImmutableFieldsUnchanged(['id', 'userId', 'createdAt']) &&
+             request.resource.data.updatedAt >= resource.data.updatedAt;
+    }
+
+    // ===============================================================
+    // Domain Validators (called on both create and update)
+    // ===============================================================
+
+    function isValidCategory(data, userId, categoryId) {
+      let required = [
+        'id', 'userId', 'name', 'type', 'iconName', 'colorHex',
+        'isArchived', 'createdAt', 'updatedAt', 'isDeleted'
+      ];
+      let allowed = [
+        'id', 'userId', 'name', 'type', 'iconName', 'colorHex',
+        'isArchived', 'createdAt', 'updatedAt', 'isDeleted', 'deletedAt'
+      ];
+      return hasRequiredFields(data, required) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             isValidCommonFields(data, userId, categoryId) &&
+             isNonEmptyString(data.name, 100) &&
+             isValidTransactionType(data.type) &&
+             isNonEmptyString(data.iconName, 64) &&
+             isValidColorHex(data.colorHex) &&
+             data.isArchived is bool;
+    }
+
+    function isValidTransaction(data, userId, transactionId) {
+      let required = [
+        'id', 'userId', 'categoryId', 'type', 'amount', 'dateEpochDay',
+        'yearMonth', 'note', 'createdAt', 'updatedAt', 'isDeleted'
+      ];
+      let allowed = [
+        'id', 'userId', 'categoryId', 'type', 'amount', 'dateEpochDay',
+        'yearMonth', 'note', 'createdAt', 'updatedAt', 'isDeleted', 'deletedAt'
+      ];
+      return hasRequiredFields(data, required) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             isValidCommonFields(data, userId, transactionId) &&
+             isNonEmptyString(data.categoryId, 128) &&
+             isValidTransactionType(data.type) &&
+             data.amount is int && data.amount > 0 &&
+             data.dateEpochDay is int &&
+             isValidYearMonth(data.yearMonth) &&
+             isValidString(data.note, 0, 500);
+    }
+
+    function isValidBudget(data, userId, budgetId) {
+      let required = [
+        'id', 'userId', 'categoryId', 'yearMonth', 'limitAmount',
+        'createdAt', 'updatedAt', 'isDeleted'
+      ];
+      let allowed = [
+        'id', 'userId', 'categoryId', 'yearMonth', 'limitAmount',
+        'createdAt', 'updatedAt', 'isDeleted', 'deletedAt'
+      ];
+      return hasRequiredFields(data, required) &&
+             hasOnlyAllowedFields(data, allowed) &&
+             isValidCommonFields(data, userId, budgetId) &&
+             isNonEmptyString(data.categoryId, 128) &&
+             isValidYearMonth(data.yearMonth) &&
+             data.limitAmount is int && data.limitAmount > 0;
+    }
+
+    // ===============================================================
+    // User-Scoped Subcollections
+    // ===============================================================
+
+    match /users/{userId} {
+      match /categories/{categoryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidCategory(request.resource.data, userId, categoryId);
+        allow update: if isOwner(userId) &&
+                         isValidCategory(request.resource.data, userId, categoryId) &&
+                         isValidCommonUpdate();
+        allow delete: if false;
+      }
+
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidTransaction(request.resource.data, userId, transactionId);
+        allow update: if isOwner(userId) &&
+                         isValidTransaction(request.resource.data, userId, transactionId) &&
+                         isValidCommonUpdate();
+        allow delete: if false;
+      }
+
+      match /budgets/{budgetId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidBudget(request.resource.data, userId, budgetId);
+        allow update: if isOwner(userId) &&
+                         isValidBudget(request.resource.data, userId, budgetId) &&
+                         isValidCommonUpdate();
+        allow delete: if false;
+      }
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

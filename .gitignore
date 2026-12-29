@@ -1,0 +1,91 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+*.dex
+
+# Files for the ART/Dalvik VM
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+output-metadata.json
+
+# Gradle files
+.gradle/
+build/
+**/build/
+gradle-app.setting
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Firebase & Google Services secrets
+google-services.json
+**/google-services.json
+firebase-adminsdk-*.json
+service-account*.json
+credentials*.json
+
+# Keystore & signing files
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+signing.properties
+
+# API keys & environment secrets
+*.key
+*.secret
+secrets.properties
+api_keys.properties
+apikeys.*
+.env
+.env.*
+!.env.example
+
+# Proguard / R8
+proguard/
+mapping.txt
+
+# Log files
+*.log
+hs_err_pid*
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/
+*.iws
+*.ipr
+.navigation/
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+
+# NDK
+obj/
+
+# Kotlin
+.kotlin/
+
+# OS-specific files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# Misc
+*.swp
+*~

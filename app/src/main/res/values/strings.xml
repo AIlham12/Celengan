@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Celengan</string>
+
+    <!-- Navigasi -->
+    <string name="nav_beranda">Beranda</string>
+    <string name="nav_riwayat">Riwayat</string>
+    <string name="nav_tambah">Tambah Transaksi</string>
+    <string name="nav_anggaran">Anggaran</string>
+    <string name="nav_laporan">Laporan</string>
+    <string name="nav_pengaturan">Pengaturan</string>
+    <string name="nav_kategori">Kategori</string>
+    <string name="cd_kembali">Kembali</string>
+</resources>
